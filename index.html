@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TextCraft - Éditeur Universel</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Roboto:wght@300;400;500&family=Open+Sans:wght@300;400;500&family=Lato:wght@300;400&family=Montserrat:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Header avec titre et actions -->
+    <header class="header">
+      <div class="header-left">
+        <h1><i class="fas fa-edit"></i> TextCraft</h1>
+        <input
+          type="text"
+          id="docTitle"
+          placeholder="Document sans titre"
+          value="Mon Document"
+        />
+      </div>
+      <div class="header-right">
+        <button id="saveBtn" title="Sauvegarder">
+          <i class="fas fa-save"></i>
+        </button>
+        <button id="shareBtn" title="Partager">
+          <i class="fas fa-share-alt"></i>
+        </button>
+        <button id="printBtn" title="Imprimer">
+          <i class="fas fa-print"></i>
+        </button>
+        <button id="downloadBtn" title="Télécharger">
+          <i class="fas fa-download"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Barre d'outils -->
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <select id="fontSelect">
+          <option value="Inter">Inter</option>
+          <option value="Roboto">Roboto</option>
+          <option value="Open Sans">Open Sans</option>
+          <option value="Lato">Lato</option>
+          <option value="Montserrat">Montserrat</option>
+        </select>
+        <select id="fontSize">
+          <option value="12px">12px</option>
+          <option value="14px" selected>14px</option>
+          <option value="16px">16px</option>
+          <option value="18px">18px</option>
+          <option value="20px">20px</option>
+          <option value="24px">24px</option>
+        </select>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="boldBtn" title="Gras"><i class="fas fa-bold"></i></button>
+        <button id="italicBtn" title="Italique">
+          <i class="fas fa-italic"></i>
+        </button>
+        <button id="underlineBtn" title="Souligné">
+          <i class="fas fa-underline"></i>
+        </button>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="alignLeft" title="Aligner à gauche">
+          <i class="fas fa-align-left"></i>
+        </button>
+        <button id="alignCenter" title="Centrer">
+          <i class="fas fa-align-center"></i>
+        </button>
+        <button id="alignRight" title="Aligner à droite">
+          <i class="fas fa-align-right"></i>
+        </button>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="undoBtn" title="Annuler">
+          <i class="fas fa-undo"></i>
+        </button>
+        <button id="redoBtn" title="Rétablir">
+          <i class="fas fa-redo"></i>
+        </button>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="pdfBtn" title="Aperçu PDF">
+          <i class="fas fa-file-pdf"></i>
+        </button>
+        <button id="wordCountBtn" title="Statistiques">
+          <i class="fas fa-chart-bar"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Zone d'édition -->
+    <main class="main-content">
+      <div class="editor-container">
+        <div
+          id="editor"
+          contenteditable="true"
+          placeholder="Commencez à écrire votre document..."
+        >
+          <p>
+            Bienvenue dans TextCraft ! Commencez votre rédaction dès maintenant.
+          </p>
+        </div>
+      </div>
+
+      <!-- Sidebar info -->
+      <div class="sidebar">
+        <div class="stats-panel">
+          <h3>Statistiques</h3>
+          <div class="stat-item">
+            <span>Mots:</span>
+            <span id="wordCount">4</span>
+          </div>
+          <div class="stat-item">
+            <span>Caractères:</span>
+            <span id="charCount">62</span>
+          </div>
+          <div class="stat-item">
+            <span>Paragraphes:</span>
+            <span id="paraCount">1</span>
+          </div>
+        </div>
+
+        <div class="recent-docs">
+          <h3>Documents récents</h3>
+          <div id="recentList">
+            <!-- Documents récents générés par JS -->
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Modal PDF Preview -->
+    <div id="pdfModal" class="modal">
+      <div class="modal-content modal-large">
+        <div class="modal-header">
+          <h3>Aperçu PDF</h3>
+          <button class="close-btn">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="pdf-controls">
+            <button id="prevPage"><i class="fas fa-chevron-left"></i></button>
+            <span id="pageInfo">Page 1 sur 1</span>
+            <button id="nextPage"><i class="fas fa-chevron-right"></i></button>
+            <button id="downloadPdf" class="btn-primary">
+              Télécharger PDF
+            </button>
+          </div>
+          <div id="pdfPreview" class="pdf-preview">
+            <!-- Aperçu PDF généré ici -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Partage -->
+    <div id="shareModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Partager le document</h3>
+          <button class="close-btn">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="share-options">
+            <button id="shareLink" class="share-btn">
+              <i class="fas fa-link"></i>
+              Copier le lien
+            </button>
+            <button id="shareEmail" class="share-btn">
+              <i class="fas fa-envelope"></i>
+              Envoyer par email
+            </button>
+            <button id="shareGDrive" class="share-btn">
+              <i class="fab fa-google-drive"></i>
+              Sauver sur Google Drive
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toast" class="toast"></div>
+
+    <script src="/script.js"></script>
+  </body>
+</html>

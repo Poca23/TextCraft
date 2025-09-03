@@ -1,9 +1,9 @@
 class TextCraft {
   constructor() {
     this.editor = document.getElementById("editor");
-    this.currentDoc = "";
     this.history = [];
     this.historyIndex = -1;
+    this.maxHistory = 50;
     this.autoSaveInterval = null;
 
     this.init();
@@ -11,111 +11,147 @@ class TextCraft {
 
   init() {
     this.setupEventListeners();
-    this.loadFromStorage();
-    this.startAutoSave();
+    this.loadDocument();
     this.updateStats();
+    this.startAutoSave();
+    this.loadRecentDocs();
+
+    // Enregistrement du premier état
+    this.saveState();
   }
 
   setupEventListeners() {
-    // Formatage texte
-    document.getElementById("boldBtn").onclick = () => this.execCommand("bold");
+    // Barre d'outils
+    document.getElementById("boldBtn").onclick = () => this.formatText("bold");
     document.getElementById("italicBtn").onclick = () =>
-      this.execCommand("italic");
+      this.formatText("italic");
     document.getElementById("underlineBtn").onclick = () =>
-      this.execCommand("underline");
+      this.formatText("underline");
 
-    // Alignement
-    document.getElementById("alignLeft").onclick = () =>
-      this.execCommand("justifyLeft");
+    document.getElementById("alignLeft").onclick = () => this.alignText("left");
     document.getElementById("alignCenter").onclick = () =>
-      this.execCommand("justifyCenter");
+      this.alignText("center");
     document.getElementById("alignRight").onclick = () =>
-      this.execCommand("justifyRight");
+      this.alignText("right");
 
-    // Police et taille
-    document.getElementById("fontSelect").onchange = (e) => {
-      this.execCommand("fontName", e.target.value);
-    };
+    document.getElementById("undoBtn").onclick = () => this.undo();
+    document.getElementById("redoBtn").onclick = () => this.redo();
 
-    document.getElementById("fontSize").onchange = (e) => {
-      this.execCommand("fontSize", e.target.value);
-    };
-
-    // Actions principales
+    // Header actions
     document.getElementById("saveBtn").onclick = () => this.saveDocument();
     document.getElementById("shareBtn").onclick = () => this.showShareModal();
     document.getElementById("printBtn").onclick = () => this.printDocument();
     document.getElementById("downloadBtn").onclick = () =>
       this.downloadDocument();
-    document.getElementById("pdfBtn").onclick = () => this.showPDFPreview();
+    document.getElementById("pdfBtn").onclick = () => this.showPDFModal();
 
-    // Navigation historique
-    document.getElementById("undoBtn").onclick = () => this.undo();
-    document.getElementById("redoBtn").onclick = () => this.redo();
+    // Polices et taille
+    document.getElementById("fontSelect").onchange = (e) =>
+      this.changeFont(e.target.value);
+    document.getElementById("fontSize").onchange = (e) =>
+      this.changeFontSize(e.target.value);
 
-    // Édition en temps réel
+    // Éditeur
     this.editor.oninput = () => {
       this.updateStats();
-      this.saveToHistory();
+      this.saveState();
     };
 
-    // Raccourcis clavier
-    document.addEventListener("keydown", (e) => {
-      if (e.ctrlKey || e.metaKey) {
-        switch (e.key) {
-          case "s":
-            e.preventDefault();
-            this.saveDocument();
-            break;
-          case "b":
-            e.preventDefault();
-            this.execCommand("bold");
-            break;
-          case "i":
-            e.preventDefault();
-            this.execCommand("italic");
-            break;
-          case "z":
-            e.preventDefault();
-            this.undo();
-            break;
-          case "y":
-            e.preventDefault();
-            this.redo();
-            break;
-        }
-      }
-    });
+    this.editor.onkeydown = (e) => this.handleKeydown(e);
 
-    // Fermeture modals
+    // Modals
+    this.setupModalEvents();
+
+    // Partage
+    this.setupShareEvents();
+
+    // Charger document partagé si présent
+    this.loadSharedDocument();
+  }
+
+  setupModalEvents() {
+    // Fermeture des modals
     document.querySelectorAll(".close-btn").forEach((btn) => {
       btn.onclick = () => this.closeModals();
     });
 
-    // Partage
+    // Fermeture en cliquant en dehors
+    document.querySelectorAll(".modal").forEach((modal) => {
+      modal.onclick = (e) => {
+        if (e.target === modal) this.closeModals();
+      };
+    });
+
+    // Échap pour fermer
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") this.closeModals();
+    });
+  }
+
+  setupShareEvents() {
     document.getElementById("shareLink").onclick = () => this.copyShareLink();
-    document.getElementById("shareEmail").onclick = () => this.shareByEmail();
-    document.getElementById("shareGDrive").onclick = () =>
-      this.saveToGoogleDrive();
+    document.getElementById("shareEmail").onclick = () => this.shareViaEmail();
+    document.getElementById("shareGDrive").onclick = () => this.shareToGDrive();
   }
 
-  execCommand(command, value = null) {
-    document.execCommand(command, false, value);
-    this.editor.focus();
-    this.saveToHistory();
+  formatText(command) {
+    document.execCommand(command, false, null);
+    this.updateToolbarState();
+    this.saveState();
   }
 
-  saveToHistory() {
-    const content = this.editor.innerHTML;
-    if (content !== this.history[this.historyIndex]) {
-      this.history = this.history.slice(0, this.historyIndex + 1);
-      this.history.push(content);
+  alignText(align) {
+    document.execCommand(
+      "justify" + align.charAt(0).toUpperCase() + align.slice(1),
+      false,
+      null
+    );
+    this.updateToolbarState();
+    this.saveState();
+  }
+
+  changeFont(font) {
+    this.editor.style.fontFamily = font;
+    this.saveState();
+  }
+
+  changeFontSize(size) {
+    this.editor.style.fontSize = size;
+    this.saveState();
+  }
+
+  updateToolbarState() {
+    // Mise à jour visuelle des boutons actifs
+    const commands = {
+      boldBtn: "bold",
+      italicBtn: "italic",
+      underlineBtn: "underline",
+    };
+
+    Object.entries(commands).forEach(([btnId, command]) => {
+      const btn = document.getElementById(btnId);
+      const isActive = document.queryCommandState(command);
+      btn.classList.toggle("active", isActive);
+    });
+  }
+
+  saveState() {
+    const state = this.editor.innerHTML;
+
+    // Éviter les doublons consécutifs
+    if (this.history[this.historyIndex] === state) return;
+
+    // Supprimer les états futurs si on est au milieu de l'historique
+    this.history = this.history.slice(0, this.historyIndex + 1);
+
+    // Ajouter le nouvel état
+    this.history.push(state);
+
+    // Limiter la taille de l'historique
+    if (this.history.length > this.maxHistory) {
+      this.history.shift();
+    } else {
       this.historyIndex++;
-
-      if (this.history.length > 50) {
-        this.history.shift();
-        this.historyIndex--;
-      }
     }
   }
 
@@ -135,157 +171,231 @@ class TextCraft {
     }
   }
 
+  handleKeydown(e) {
+    // Raccourcis clavier
+    if (e.ctrlKey || e.metaKey) {
+      switch (e.key) {
+        case "s":
+          e.preventDefault();
+          this.saveDocument();
+          break;
+        case "b":
+          e.preventDefault();
+          this.formatText("bold");
+          break;
+        case "i":
+          e.preventDefault();
+          this.formatText("italic");
+          break;
+        case "z":
+          e.preventDefault();
+          if (e.shiftKey) {
+            this.redo();
+          } else {
+            this.undo();
+          }
+          break;
+        case "y":
+          e.preventDefault();
+          this.redo();
+          break;
+      }
+    }
+  }
+
   updateStats() {
-    const text = this.editor.textContent;
+    const text = this.editor.textContent || "";
     const words = text.trim() ? text.trim().split(/\s+/).length : 0;
     const chars = text.length;
-    const paragraphs = this.editor.querySelectorAll("p").length || 1;
+    const paras = this.editor.querySelectorAll("p, div").length || 1;
 
     document.getElementById("wordCount").textContent = words;
     document.getElementById("charCount").textContent = chars;
-    document.getElementById("paraCount").textContent = paragraphs;
+    document.getElementById("paraCount").textContent = paras;
   }
 
   saveDocument() {
     const title =
       document.getElementById("docTitle").value || "Document sans titre";
     const content = this.editor.innerHTML;
-    const timestamp = new Date().toLocaleString();
-
-    const docData = {
-      title,
-      content,
-      timestamp,
-      id: Date.now().toString(),
-    };
+    const timestamp = new Date().toISOString();
 
     // Sauvegarde locale
-    const docs = JSON.parse(localStorage.getItem("textcraft_docs") || "[]");
-    const existingIndex = docs.findIndex((doc) => doc.title === title);
+    localStorage.setItem(
+      "textcraft_current",
+      JSON.stringify({
+        title,
+        content,
+        timestamp,
+      })
+    );
 
-    if (existingIndex >= 0) {
-      docs[existingIndex] = docData;
-    } else {
-      docs.unshift(docData);
-    }
+    // Ajouter aux documents récents
+    this.addToRecent(title, content, timestamp);
 
-    if (docs.length > 20) docs.splice(20);
-
-    localStorage.setItem("textcraft_docs", JSON.stringify(docs));
     this.showToast("Document sauvegardé !", "success");
-    this.updateRecentDocs();
   }
 
-  loadFromStorage() {
+  loadDocument() {
     const saved = localStorage.getItem("textcraft_current");
     if (saved) {
-      const data = JSON.parse(saved);
-      document.getElementById("docTitle").value = data.title || "";
-      this.editor.innerHTML = data.content || "";
-      this.updateStats();
+      try {
+        const doc = JSON.parse(saved);
+        document.getElementById("docTitle").value = doc.title;
+        this.editor.innerHTML = doc.content;
+        this.updateStats();
+      } catch (e) {
+        console.error("Erreur chargement document:", e);
+      }
     }
-    this.updateRecentDocs();
   }
 
-  updateRecentDocs() {
-    const docs = JSON.parse(localStorage.getItem("textcraft_docs") || "[]");
-    const list = document.getElementById("recentList");
+  addToRecent(title, content, timestamp) {
+    const recents = JSON.parse(
+      localStorage.getItem("textcraft_recents") || "[]"
+    );
 
-    list.innerHTML = docs
+    // Éviter les doublons
+    const existing = recents.findIndex((doc) => doc.title === title);
+    if (existing !== -1) {
+      recents.splice(existing, 1);
+    }
+
+    // Ajouter en début
+    recents.unshift({ title, content, timestamp });
+
+    // Limiter à 20
+    if (recents.length > 20) {
+      recents.splice(20);
+    }
+
+    localStorage.setItem("textcraft_recents", JSON.stringify(recents));
+    this.loadRecentDocs();
+  }
+
+  loadRecentDocs() {
+    const recents = JSON.parse(
+      localStorage.getItem("textcraft_recents") || "[]"
+    );
+    const container = document.getElementById("recentList");
+
+    if (recents.length === 0) {
+      container.innerHTML =
+        "<p style='color: #999; font-style: italic;'>Aucun document récent</p>";
+      return;
+    }
+
+    container.innerHTML = recents
       .slice(0, 5)
       .map(
         (doc) => `
-            <div class="recent-item" onclick="app.loadDocument('${doc.id}')">
-                <div class="doc-title">${doc.title}</div>
-                <div class="doc-date">${doc.timestamp}</div>
-            </div>
-        `
+      <div class="recent-doc" onclick="app.loadRecentDoc('${
+        doc.title
+      }')" style="cursor: pointer; padding: 0.5rem; border-radius: 4px; margin-bottom: 0.5rem; border: 1px solid #eee;">
+        <strong>${doc.title}</strong><br>
+        <small style="color: #666;">${new Date(
+          doc.timestamp
+        ).toLocaleDateString()}</small>
+      </div>
+    `
       )
       .join("");
   }
 
-  loadDocument(id) {
-    const docs = JSON.parse(localStorage.getItem("textcraft_docs") || "[]");
-    const doc = docs.find((d) => d.id === id);
+  loadRecentDoc(title) {
+    const recents = JSON.parse(
+      localStorage.getItem("textcraft_recents") || "[]"
+    );
+    const doc = recents.find((d) => d.title === title);
 
     if (doc) {
       document.getElementById("docTitle").value = doc.title;
       this.editor.innerHTML = doc.content;
       this.updateStats();
+      this.saveState();
       this.showToast("Document chargé !", "success");
     }
   }
 
   startAutoSave() {
+    // Auto-sauvegarde toutes les 30 secondes
     this.autoSaveInterval = setInterval(() => {
-      const title =
-        document.getElementById("docTitle").value || "Document sans titre";
-      const content = this.editor.innerHTML;
-
-      localStorage.setItem(
-        "textcraft_current",
-        JSON.stringify({
-          title,
-          content,
-          timestamp: new Date().toLocaleString(),
-        })
-      );
-    }, 30000); // Auto-save toutes les 30s
+      this.saveDocument();
+    }, 30000);
   }
 
-  showPDFPreview() {
+  downloadDocument() {
+    const title = document.getElementById("docTitle").value || "document";
+    const content = this.editor.textContent;
+
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = title + ".txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+
+    this.showToast("Document téléchargé !", "success");
+  }
+
+  printDocument() {
+    window.print();
+  }
+
+  showPDFModal() {
     const modal = document.getElementById("pdfModal");
     const preview = document.getElementById("pdfPreview");
+    const title = document.getElementById("docTitle").value || "Document";
 
-    // Création aperçu PDF simple
-    const content = `
-            <div class="pdf-page">
-                <div class="pdf-header">
-                    <h1>${document.getElementById("docTitle").value}</h1>
-                    <hr>
-                </div>
-                <div class="pdf-content">
-                    ${this.editor.innerHTML}
-                </div>
-                <div class="pdf-footer">
-                    Page 1 - ${new Date().toLocaleDateString()}
-                </div>
-            </div>
-        `;
+    preview.innerHTML = `
+      <div style="background: white; padding: 2cm; margin: 0 auto; max-width: 21cm; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+        <h1 style="color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 0.5rem;">${title}</h1>
+        <div style="margin-top: 1rem; line-height: 1.6;">${
+          this.editor.innerHTML
+        }</div>
+        <hr style="margin-top: 2cm; border: none; border-top: 1px solid #ddd;">
+        <p style="text-align: center; color: #7f8c8d; margin-top: 1rem;">
+          Généré par TextCraft - ${new Date().toLocaleDateString()}
+        </p>
+      </div>
+    `;
 
-    preview.innerHTML = content;
     modal.style.display = "block";
 
+    // Bouton téléchargement PDF
     document.getElementById("downloadPdf").onclick = () => this.generatePDF();
   }
 
   generatePDF() {
-    const title = document.getElementById("docTitle").value || "document";
-    const content = this.editor.textContent;
+    const title = document.getElementById("docTitle").value || "Document";
 
     // Création PDF simple via impression
     const printWindow = window.open("", "_blank");
     printWindow.document.write(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>${title}</title>
-                <style>
-                    body { font-family: Arial, sans-serif; margin: 2cm; line-height: 1.6; }
-                    h1 { color: #2c3e50; border-bottom: 2px solid #3498db; }
-                    @media print { body { margin: 1cm; } }
-                </style>
-            </head>
-            <body>
-                <h1>${title}</h1>
-                <div>${this.editor.innerHTML}</div>
-                <hr style="margin-top: 2cm;">
-                <p style="text-align: center; color: #7f8c8d;">
-                    Généré par TextCraft - ${new Date().toLocaleDateString()}
-                </p>
-            </body>
-            </html>
-        `);
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>${title}</title>
+        <style>
+          body { font-family: Arial, sans-serif; margin: 2cm; line-height: 1.6; }
+          h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 0.5rem; }
+          @media print { body { margin: 1cm; } }
+        </style>
+      </head>
+      <body>
+        <h1>${title}</h1>
+        <div>${this.editor.innerHTML}</div>
+        <hr style="margin-top: 2cm; border: none; border-top: 1px solid #ddd;">
+        <p style="text-align: center; color: #7f8c8d;">
+          Généré par TextCraft - ${new Date().toLocaleDateString()}
+        </p>
+      </body>
+      </html>
+    `);
 
     printWindow.document.close();
     printWindow.print();
@@ -297,50 +407,93 @@ class TextCraft {
   }
 
   copyShareLink() {
-    const url = window.location.href + "#shared=" + btoa(this.editor.innerHTML);
-    navigator.clipboard.writeText(url).then(() => {
-      this.showToast("Lien copié !", "success");
-    });
-  }
-
-  shareByEmail() {
     const title = document.getElementById("docTitle").value;
-    const content = this.editor.textContent.substring(0, 500) + "...";
-    const subject = `Partage de document: ${title}`;
-    const body = `Voici le document "${title}":\n\n${content}`;
+    const content = encodeURIComponent(this.editor.innerHTML);
+    const url = `${window.location.origin}${
+      window.location.pathname
+    }?doc=${btoa(title)}&content=${content}`;
 
-    window.open(
-      `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
-        body
-      )}`
-    );
+    if (navigator.clipboard) {
+      navigator.clipboard
+        .writeText(url)
+        .then(() => {
+          this.showToast("Lien copié !", "success");
+          this.closeModals();
+        })
+        .catch(() => {
+          this.fallbackCopyToClipboard(url);
+        });
+    } else {
+      this.fallbackCopyToClipboard(url);
+    }
   }
 
-  saveToGoogleDrive() {
-    // Simulation sauvegarde Google Drive
-    this.showToast("Fonctionnalité Google Drive disponible bientôt !", "info");
+  fallbackCopyToClipboard(text) {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.left = "-999999px";
+    textArea.style.top = "-999999px";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+
+    try {
+      document.execCommand("copy");
+      this.showToast("Lien copié !", "success");
+      this.closeModals();
+    } catch (err) {
+      this.showToast("Erreur lors de la copie", "error");
+    }
+
+    document.body.removeChild(textArea);
   }
 
-  printDocument() {
-    window.print();
-  }
-
-  downloadDocument() {
-    const title = document.getElementById("docTitle").value || "document";
+  shareViaEmail() {
+    const title =
+      document.getElementById("docTitle").value || "Document TextCraft";
     const content = this.editor.textContent;
 
-    const blob = new Blob([content], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
+    const subject = encodeURIComponent("Partage de document - " + title);
+    const body = encodeURIComponent(
+      `Voici le contenu du document "${title}":\n\n${content}\n\nCréé avec TextCraft`
+    );
 
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${title}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    window.open(`mailto:?subject=${subject}&body=${body}`);
+    this.showToast("Client email ouvert !", "success");
+    this.closeModals();
+  }
 
-    this.showToast("Document téléchargé !", "success");
+  shareToGDrive() {
+    // Simulation - nécessiterait l'API Google Drive
+    this.showToast("Fonctionnalité Google Drive à venir !", "error");
+    this.closeModals();
+  }
+
+  loadSharedDocument() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const docTitle = urlParams.get("doc");
+    const content = urlParams.get("content");
+
+    if (docTitle && content) {
+      try {
+        document.getElementById("docTitle").value = atob(docTitle);
+        this.editor.innerHTML = decodeURIComponent(content);
+        this.updateStats();
+        this.saveState();
+        this.showToast("Document partagé chargé !", "success");
+
+        // Nettoyer l'URL
+        window.history.replaceState(
+          {},
+          document.title,
+          window.location.pathname
+        );
+      } catch (e) {
+        console.error("Erreur chargement document partagé:", e);
+        this.showToast("Erreur lors du chargement", "error");
+      }
+    }
   }
 
   closeModals() {
@@ -349,15 +502,27 @@ class TextCraft {
     });
   }
 
-  showToast(message, type = "info") {
+  showToast(message, type = "success") {
     const toast = document.getElementById("toast");
     toast.textContent = message;
-    toast.className = `toast show ${type}`;
+    toast.className = `toast ${type} show`;
 
     setTimeout(() => {
       toast.className = "toast";
     }, 3000);
   }
+}
+
+// Service Worker registration
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("sw.js")
+    .then(() => {
+      console.log("Service Worker enregistré");
+    })
+    .catch((error) => {
+      console.log("Erreur Service Worker:", error);
+    });
 }
 
 // Initialisation
@@ -366,7 +531,9 @@ document.addEventListener("DOMContentLoaded", () => {
   app = new TextCraft();
 });
 
-// Service Worker
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js");
-}
+// Gestion PWA
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.userChoice.then((choiceResult) => {
+    console.log("Choix installation PWA:", choiceResult.outcome);
+  });
+});

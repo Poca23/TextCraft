@@ -1,12 +1,10 @@
 const CACHE_NAME = "textcraft-v1.0";
 const urlsToCache = [
-  "/",
-  "/index.html",
-  "/style.css",
-  "/script.js",
-  "/manifest.json",
-  "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Roboto:wght@300;400;500&family=Open+Sans:wght@300;400;500&family=Lato:wght@300;400&family=Montserrat:wght@300;400;500&display=swap",
-  "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css",
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./script.js",
+  "./manifest.json",
 ];
 
 // Installation du Service Worker
@@ -51,10 +49,7 @@ self.addEventListener("fetch", (event) => {
         return response;
       }
 
-      // Clone de la requête
-      const fetchRequest = event.request.clone();
-
-      return fetch(fetchRequest)
+      return fetch(event.request)
         .then((response) => {
           // Vérifier si réponse valide
           if (
@@ -65,7 +60,7 @@ self.addEventListener("fetch", (event) => {
             return response;
           }
 
-          // Clone de la réponse
+          // Clone de la réponse pour le cache
           const responseToCache = response.clone();
 
           caches.open(CACHE_NAME).then((cache) => {
@@ -77,7 +72,7 @@ self.addEventListener("fetch", (event) => {
         .catch(() => {
           // Mode hors ligne - retourner page par défaut si disponible
           if (event.request.destination === "document") {
-            return caches.match("/index.html");
+            return caches.match("./index.html");
           }
         });
     })

@@ -6,6 +6,8 @@ class TextCraft {
     this.maxHistory = 50;
     this.currentFile = null;
     this.currentFolder = null;
+    this.contextItem = null;
+    this.touchTimer = null;
     this.fileSystem = {
       files: [],
       folders: [],
@@ -45,6 +47,10 @@ class TextCraft {
     document.getElementById("duplicateItem").onclick = () =>
       this.duplicateItem();
     document.getElementById("deleteItem").onclick = () => this.deleteItem();
+
+    // Mobile Touch Events
+    document.addEventListener("touchstart", (e) => this.handleTouchStart(e));
+    document.addEventListener("touchend", (e) => this.handleTouchEnd(e));
 
     // Existing toolbar events
     document.getElementById("boldBtn").onclick = () => this.formatText("bold");
@@ -88,9 +94,37 @@ class TextCraft {
 
     // Keyboard shortcuts
     document.addEventListener("keydown", (e) => this.handleKeydown(e));
-
-    // Touch & Drag
     this.setupDragAndDrop();
+  }
+
+  // Mobile Touch Handlers
+  handleTouchStart(e) {
+    const item = e.target.closest(".file-item, .folder-item");
+    if (item) {
+      this.touchTimer = setTimeout(() => {
+        const rect = item.getBoundingClientRect();
+        const fakeEvent = {
+          preventDefault: () => {},
+          stopPropagation: () => {},
+          pageX: rect.left + rect.width / 2,
+          pageY: rect.top + rect.height / 2,
+        };
+
+        const isFile = item.classList.contains("file-item");
+        const id = isFile
+          ? item.getAttribute("data-file-id")
+          : item.getAttribute("data-folder-id");
+
+        this.showContextMenu(fakeEvent, isFile ? "file" : "folder", id);
+      }, 500);
+    }
+  }
+
+  handleTouchEnd(e) {
+    if (this.touchTimer) {
+      clearTimeout(this.touchTimer);
+      this.touchTimer = null;
+    }
   }
 
   // File System Management
@@ -202,16 +236,24 @@ class TextCraft {
       <div class="file-item ${
         this.currentFile?.id === file.id ? "active" : ""
       }" 
+           data-file-id="${file.id}"
            onclick="app.openFile(${JSON.stringify(file).replace(
              /"/g,
              "&quot;"
            )})"
            oncontextmenu="app.showContextMenu(event, 'file', '${file.id}')">
         <i class="fas fa-file file-icon"></i>
-        <div class="file-name">${file.name}</div>
-        <div class="file-date">${new Date(
-          file.created
-        ).toLocaleDateString()}</div>
+        <div class="file-info">
+          <div class="file-name">${file.name}</div>
+          <div class="file-date">${new Date(
+            file.created
+          ).toLocaleDateString()}</div>
+        </div>
+        <button class="delete-btn mobile-visible" onclick="event.stopPropagation(); app.quickDelete('file', '${
+          file.id
+        }')">
+          <i class="fas fa-trash"></i>
+        </button>
       </div>
     `
       )
@@ -239,7 +281,7 @@ class TextCraft {
     );
 
     return `
-      <div class="folder-item">
+      <div class="folder-item" data-folder-id="${folder.id}">
         <div class="folder-header" onclick="app.openFolder(${JSON.stringify(
           folder
         ).replace(/"/g, "&quot;")})"
@@ -251,6 +293,11 @@ class TextCraft {
           </button>
           <i class="fas fa-folder folder-icon"></i>
           <div class="folder-name">${folder.name}</div>
+          <button class="delete-btn mobile-visible" onclick="event.stopPropagation(); app.quickDelete('folder', '${
+            folder.id
+          }')">
+            <i class="fas fa-trash"></i>
+          </button>
         </div>
         <div class="folder-content ${folder.expanded ? "expanded" : ""}">
           ${folderFiles
@@ -259,6 +306,7 @@ class TextCraft {
             <div class="file-item ${
               this.currentFile?.id === file.id ? "active" : ""
             }" 
+                 data-file-id="${file.id}"
                  onclick="app.openFile(${JSON.stringify(file).replace(
                    /"/g,
                    "&quot;"
@@ -267,10 +315,17 @@ class TextCraft {
                    file.id
                  }')">
               <i class="fas fa-file file-icon"></i>
-              <div class="file-name">${file.name}</div>
-              <div class="file-date">${new Date(
-                file.created
-              ).toLocaleDateString()}</div>
+              <div class="file-info">
+                <div class="file-name">${file.name}</div>
+                <div class="file-date">${new Date(
+                  file.created
+                ).toLocaleDateString()}</div>
+              </div>
+              <button class="delete-btn mobile-visible" onclick="event.stopPropagation(); app.quickDelete('file', '${
+                file.id
+              }')">
+                <i class="fas fa-trash"></i>
+              </button>
             </div>
           `
             )
@@ -300,6 +355,7 @@ class TextCraft {
       <div class="file-item ${
         this.currentFile?.id === file.id ? "active" : ""
       }" 
+           data-file-id="${file.id}"
            onclick="app.openFile(${JSON.stringify(file).replace(
              /"/g,
              "&quot;"
@@ -325,6 +381,13 @@ class TextCraft {
 
   hideContextMenu() {
     document.getElementById("contextMenu").style.display = "none";
+  }
+
+  quickDelete(type, id) {
+    if (confirm("Supprimer définitivement ?")) {
+      this.contextItem = { type, id };
+      this.deleteItem();
+    }
   }
 
   renameItem() {
@@ -414,13 +477,12 @@ class TextCraft {
     });
     if (this.currentFile) {
       document
-        .querySelector(`[onclick*="${this.currentFile.id}"]`)
+        .querySelector(`[data-file-id="${this.currentFile.id}"]`)
         ?.classList.add("active");
     }
   }
 
   setupDragAndDrop() {
-    // Basic drag & drop for files
     let draggedElement = null;
 
     document.addEventListener("dragstart", (e) => {
@@ -437,7 +499,6 @@ class TextCraft {
 
     document.addEventListener("drop", (e) => {
       e.preventDefault();
-      // Implement drop logic here based on your needs
       draggedElement = null;
     });
   }
@@ -521,7 +582,6 @@ class TextCraft {
       }
     }
 
-    // Escape pour fermer le menu
     if (e.key === "Escape") {
       this.closeFileNav();
     }
@@ -548,7 +608,6 @@ class TextCraft {
       this.currentFile.content = content;
       this.currentFile.modified = new Date().toISOString();
     } else {
-      // Create new file if none selected
       this.newFile();
       this.currentFile.name = title;
       this.currentFile.content = content;
@@ -559,7 +618,6 @@ class TextCraft {
   }
 
   loadDocument() {
-    // Load from current file or localStorage fallback
     const saved = localStorage.getItem("textcraft_current");
     if (saved) {
       try {

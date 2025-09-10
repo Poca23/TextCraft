@@ -18,6 +18,9 @@
   <body>
     <header class="header">
       <div class="header-left">
+        <button class="menu-btn" id="menuBtn">
+          <i class="fas fa-bars"></i>
+        </button>
         <h1><i class="fas fa-edit"></i> TextCraft</h1>
         <input
           type="text"
@@ -89,6 +92,44 @@
       </div>
     </div>
 
+    <!-- Menu latéral des fichiers -->
+    <nav class="file-nav" id="fileNav">
+      <div class="file-nav-header">
+        <h3>Mes Fichiers</h3>
+        <button class="close-nav" id="closeNav">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="searchFiles" placeholder="Rechercher..." />
+        <i class="fas fa-search"></i>
+      </div>
+
+      <div class="file-actions">
+        <button id="newFile"><i class="fas fa-file-plus"></i> Nouveau</button>
+        <button id="newFolder">
+          <i class="fas fa-folder-plus"></i> Dossier
+        </button>
+      </div>
+
+      <div class="file-section">
+        <h4>
+          <i class="fas fa-file"></i> Fichiers
+          <span class="file-count" id="fileCount">0</span>
+        </h4>
+        <div class="file-list" id="fileList"></div>
+      </div>
+
+      <div class="file-section">
+        <h4>
+          <i class="fas fa-folder"></i> Dossiers
+          <span class="folder-count" id="folderCount">0</span>
+        </h4>
+        <div class="folder-list" id="folderList"></div>
+      </div>
+    </nav>
+
     <main class="main-content">
       <div class="editor-container">
         <div
@@ -117,10 +158,7 @@
             <span id="paraCount">1</span>
           </div>
         </div>
-        <div class="recent-docs">
-          <h3>Documents récents</h3>
-          <div id="recentList"></div>
-        </div>
+
         <div class="pdf-panel">
           <h3>Aperçu PDF</h3>
           <div class="pdf-controls">
@@ -130,6 +168,7 @@
             <button id="downloadPdf">Télécharger PDF</button>
           </div>
         </div>
+
         <div class="share-panel">
           <h3>Partager le document</h3>
           <div class="share-options">
@@ -146,6 +185,25 @@
         </div>
       </div>
     </main>
+
+    <!-- Modal pour nouveau dossier -->
+    <div class="modal" id="folderModal">
+      <div class="modal-content">
+        <h3>Nouveau Dossier</h3>
+        <input type="text" id="folderName" placeholder="Nom du dossier" />
+        <div class="modal-actions">
+          <button id="createFolder">Créer</button>
+          <button id="cancelFolder">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menu contextuel -->
+    <div class="context-menu" id="contextMenu">
+      <button id="renameItem"><i class="fas fa-edit"></i> Renommer</button>
+      <button id="duplicateItem"><i class="fas fa-copy"></i> Dupliquer</button>
+      <button id="deleteItem"><i class="fas fa-trash"></i> Supprimer</button>
+    </div>
 
     <div id="toast" class="toast"></div>
     <script src="script.js"></script>

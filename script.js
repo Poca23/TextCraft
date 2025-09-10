@@ -4,20 +4,49 @@ class TextCraft {
     this.history = [];
     this.historyIndex = -1;
     this.maxHistory = 50;
+    this.currentFile = null;
+    this.currentFolder = null;
+    this.fileSystem = {
+      files: [],
+      folders: [],
+      limits: { filePerFolder: 5, filePerSubfolder: 3 },
+    };
     this.init();
   }
 
   init() {
     this.setupEventListeners();
+    this.loadFileSystem();
     this.loadDocument();
     this.updateStats();
     this.startAutoSave();
-    this.loadRecentDocs();
     this.saveState();
   }
 
   setupEventListeners() {
-    // Toolbar
+    // Menu & Navigation
+    document.getElementById("menuBtn").onclick = () => this.toggleFileNav();
+    document.getElementById("closeNav").onclick = () => this.closeFileNav();
+
+    // File Actions
+    document.getElementById("newFile").onclick = () => this.newFile();
+    document.getElementById("newFolder").onclick = () => this.showFolderModal();
+    document.getElementById("createFolder").onclick = () => this.createFolder();
+    document.getElementById("cancelFolder").onclick = () =>
+      this.hideFolderModal();
+
+    // Search
+    document.getElementById("searchFiles").oninput = (e) =>
+      this.searchFiles(e.target.value);
+
+    // Context Menu
+    document.addEventListener("click", (e) => this.hideContextMenu());
+    document.getElementById("renameItem").onclick = () => this.renameItem();
+    document.getElementById("duplicateItem").onclick = () =>
+      this.duplicateItem();
+    document.getElementById("deleteItem").onclick = () => this.deleteItem();
+
+    // Existing toolbar events
     document.getElementById("boldBtn").onclick = () => this.formatText("bold");
     document.getElementById("italicBtn").onclick = () =>
       this.formatText("italic");
@@ -51,18 +80,369 @@ class TextCraft {
       this.saveState();
     };
 
-    // Share
+    // Share & PDF
     document.getElementById("shareLink").onclick = () => this.copyShareLink();
     document.getElementById("shareEmail").onclick = () => this.shareViaEmail();
     document.getElementById("shareGDrive").onclick = () => this.shareToGDrive();
-
-    // PDF
     document.getElementById("downloadPdf").onclick = () => this.generatePDF();
 
     // Keyboard shortcuts
     document.addEventListener("keydown", (e) => this.handleKeydown(e));
+
+    // Touch & Drag
+    this.setupDragAndDrop();
   }
 
+  // File System Management
+  loadFileSystem() {
+    const saved = localStorage.getItem("textcraft_filesystem");
+    if (saved) {
+      this.fileSystem = { ...this.fileSystem, ...JSON.parse(saved) };
+    }
+    this.renderFileSystem();
+  }
+
+  saveFileSystem() {
+    localStorage.setItem(
+      "textcraft_filesystem",
+      JSON.stringify(this.fileSystem)
+    );
+    this.renderFileSystem();
+  }
+
+  newFile() {
+    const id = Date.now().toString();
+    const file = {
+      id,
+      name: "Nouveau fichier",
+      content: "<p>Nouveau document...</p>",
+      created: new Date().toISOString(),
+      folder: this.currentFolder,
+    };
+
+    if (this.currentFolder && !this.canAddToFolder(this.currentFolder)) {
+      this.showToast("Limite de fichiers atteinte pour ce dossier", "error");
+      return;
+    }
+
+    this.fileSystem.files.push(file);
+    this.saveFileSystem();
+    this.openFile(file);
+    this.showToast("Nouveau fichier créé", "success");
+  }
+
+  showFolderModal() {
+    document.getElementById("folderModal").classList.add("show");
+    document.getElementById("folderName").focus();
+  }
+
+  hideFolderModal() {
+    document.getElementById("folderModal").classList.remove("show");
+    document.getElementById("folderName").value = "";
+  }
+
+  createFolder() {
+    const name = document.getElementById("folderName").value.trim();
+    if (!name) return;
+
+    const id = Date.now().toString();
+    const folder = {
+      id,
+      name,
+      created: new Date().toISOString(),
+      parent: this.currentFolder,
+      expanded: false,
+    };
+
+    this.fileSystem.folders.push(folder);
+    this.saveFileSystem();
+    this.hideFolderModal();
+    this.showToast("Dossier créé", "success");
+  }
+
+  openFile(file) {
+    this.currentFile = file;
+    document.getElementById("docTitle").value = file.name;
+    this.editor.innerHTML = file.content;
+    this.updateStats();
+    this.saveState();
+    this.closeFileNav();
+    this.updateActiveState();
+  }
+
+  openFolder(folder) {
+    folder.expanded = !folder.expanded;
+    this.saveFileSystem();
+  }
+
+  canAddToFolder(folderId) {
+    if (!folderId) return true;
+    const folder = this.fileSystem.folders.find((f) => f.id === folderId);
+    if (!folder) return true;
+
+    const filesInFolder = this.fileSystem.files.filter(
+      (f) => f.folder === folderId
+    ).length;
+    const isSubfolder = folder.parent !== null;
+    const limit = isSubfolder
+      ? this.fileSystem.limits.filePerSubfolder
+      : this.fileSystem.limits.filePerFolder;
+
+    return filesInFolder < limit;
+  }
+
+  renderFileSystem() {
+    // Files
+    const fileList = document.getElementById("fileList");
+    const soloFiles = this.fileSystem.files.filter((f) => !f.folder);
+
+    fileList.innerHTML = soloFiles
+      .map(
+        (file) => `
+      <div class="file-item ${
+        this.currentFile?.id === file.id ? "active" : ""
+      }" 
+           onclick="app.openFile(${JSON.stringify(file).replace(
+             /"/g,
+             "&quot;"
+           )})"
+           oncontextmenu="app.showContextMenu(event, 'file', '${file.id}')">
+        <i class="fas fa-file file-icon"></i>
+        <div class="file-name">${file.name}</div>
+        <div class="file-date">${new Date(
+          file.created
+        ).toLocaleDateString()}</div>
+      </div>
+    `
+      )
+      .join("");
+
+    // Folders
+    const folderList = document.getElementById("folderList");
+    const rootFolders = this.fileSystem.folders.filter((f) => !f.parent);
+
+    folderList.innerHTML = rootFolders
+      .map((folder) => this.renderFolder(folder))
+      .join("");
+
+    // Update counts
+    document.getElementById("fileCount").textContent = soloFiles.length;
+    document.getElementById("folderCount").textContent = rootFolders.length;
+  }
+
+  renderFolder(folder) {
+    const subFolders = this.fileSystem.folders.filter(
+      (f) => f.parent === folder.id
+    );
+    const folderFiles = this.fileSystem.files.filter(
+      (f) => f.folder === folder.id
+    );
+
+    return `
+      <div class="folder-item">
+        <div class="folder-header" onclick="app.openFolder(${JSON.stringify(
+          folder
+        ).replace(/"/g, "&quot;")})"
+             oncontextmenu="app.showContextMenu(event, 'folder', '${
+               folder.id
+             }')">
+          <button class="folder-toggle ${folder.expanded ? "expanded" : ""}">
+            <i class="fas fa-chevron-right"></i>
+          </button>
+          <i class="fas fa-folder folder-icon"></i>
+          <div class="folder-name">${folder.name}</div>
+        </div>
+        <div class="folder-content ${folder.expanded ? "expanded" : ""}">
+          ${folderFiles
+            .map(
+              (file) => `
+            <div class="file-item ${
+              this.currentFile?.id === file.id ? "active" : ""
+            }" 
+                 onclick="app.openFile(${JSON.stringify(file).replace(
+                   /"/g,
+                   "&quot;"
+                 )})"
+                 oncontextmenu="app.showContextMenu(event, 'file', '${
+                   file.id
+                 }')">
+              <i class="fas fa-file file-icon"></i>
+              <div class="file-name">${file.name}</div>
+              <div class="file-date">${new Date(
+                file.created
+              ).toLocaleDateString()}</div>
+            </div>
+          `
+            )
+            .join("")}
+          ${subFolders.map((sub) => this.renderFolder(sub)).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  searchFiles(query) {
+    if (!query.trim()) {
+      this.renderFileSystem();
+      return;
+    }
+
+    const matching = this.fileSystem.files.filter(
+      (f) =>
+        f.name.toLowerCase().includes(query.toLowerCase()) ||
+        f.content.toLowerCase().includes(query.toLowerCase())
+    );
+
+    const fileList = document.getElementById("fileList");
+    fileList.innerHTML = matching
+      .map(
+        (file) => `
+      <div class="file-item ${
+        this.currentFile?.id === file.id ? "active" : ""
+      }" 
+           onclick="app.openFile(${JSON.stringify(file).replace(
+             /"/g,
+             "&quot;"
+           )})">
+        <i class="fas fa-file file-icon"></i>
+        <div class="file-name">${file.name}</div>
+      </div>
+    `
+      )
+      .join("");
+  }
+
+  showContextMenu(e, type, id) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    this.contextItem = { type, id };
+    const menu = document.getElementById("contextMenu");
+    menu.style.display = "block";
+    menu.style.left = e.pageX + "px";
+    menu.style.top = e.pageY + "px";
+  }
+
+  hideContextMenu() {
+    document.getElementById("contextMenu").style.display = "none";
+  }
+
+  renameItem() {
+    if (!this.contextItem) return;
+
+    const newName = prompt("Nouveau nom:");
+    if (!newName) return;
+
+    if (this.contextItem.type === "file") {
+      const file = this.fileSystem.files.find(
+        (f) => f.id === this.contextItem.id
+      );
+      if (file) file.name = newName;
+    } else {
+      const folder = this.fileSystem.folders.find(
+        (f) => f.id === this.contextItem.id
+      );
+      if (folder) folder.name = newName;
+    }
+
+    this.saveFileSystem();
+    this.hideContextMenu();
+    this.showToast("Renommé", "success");
+  }
+
+  duplicateItem() {
+    if (!this.contextItem || this.contextItem.type !== "file") return;
+
+    const file = this.fileSystem.files.find(
+      (f) => f.id === this.contextItem.id
+    );
+    if (!file) return;
+
+    const newFile = {
+      ...file,
+      id: Date.now().toString(),
+      name: file.name + " (copie)",
+      created: new Date().toISOString(),
+    };
+
+    this.fileSystem.files.push(newFile);
+    this.saveFileSystem();
+    this.hideContextMenu();
+    this.showToast("Fichier dupliqué", "success");
+  }
+
+  deleteItem() {
+    if (!this.contextItem) return;
+
+    if (this.contextItem.type === "file") {
+      this.fileSystem.files = this.fileSystem.files.filter(
+        (f) => f.id !== this.contextItem.id
+      );
+    } else {
+      // Delete folder and its contents
+      const deleteFolder = (folderId) => {
+        this.fileSystem.files = this.fileSystem.files.filter(
+          (f) => f.folder !== folderId
+        );
+        const subFolders = this.fileSystem.folders.filter(
+          (f) => f.parent === folderId
+        );
+        subFolders.forEach((sub) => deleteFolder(sub.id));
+        this.fileSystem.folders = this.fileSystem.folders.filter(
+          (f) => f.id !== folderId
+        );
+      };
+      deleteFolder(this.contextItem.id);
+    }
+
+    this.saveFileSystem();
+    this.hideContextMenu();
+    this.showToast("Supprimé", "success");
+  }
+
+  toggleFileNav() {
+    document.getElementById("fileNav").classList.add("open");
+  }
+
+  closeFileNav() {
+    document.getElementById("fileNav").classList.remove("open");
+  }
+
+  updateActiveState() {
+    document.querySelectorAll(".file-item").forEach((item) => {
+      item.classList.remove("active");
+    });
+    if (this.currentFile) {
+      document
+        .querySelector(`[onclick*="${this.currentFile.id}"]`)
+        ?.classList.add("active");
+    }
+  }
+
+  setupDragAndDrop() {
+    // Basic drag & drop for files
+    let draggedElement = null;
+
+    document.addEventListener("dragstart", (e) => {
+      if (e.target.closest(".file-item") || e.target.closest(".folder-item")) {
+        draggedElement = e.target.closest(".file-item, .folder-item");
+        e.dataTransfer.effectAllowed = "move";
+      }
+    });
+
+    document.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    });
+
+    document.addEventListener("drop", (e) => {
+      e.preventDefault();
+      // Implement drop logic here based on your needs
+      draggedElement = null;
+    });
+  }
+
+  // Existing methods (unchanged)
   formatText(command) {
     document.execCommand(command, false, null);
     this.saveState();
@@ -140,6 +520,11 @@ class TextCraft {
           break;
       }
     }
+
+    // Escape pour fermer le menu
+    if (e.key === "Escape") {
+      this.closeFileNav();
+    }
   }
 
   updateStats() {
@@ -157,22 +542,24 @@ class TextCraft {
     const title =
       document.getElementById("docTitle").value || "Document sans titre";
     const content = this.editor.innerHTML;
-    const timestamp = new Date().toISOString();
 
-    localStorage.setItem(
-      "textcraft_current",
-      JSON.stringify({
-        title,
-        content,
-        timestamp,
-      })
-    );
+    if (this.currentFile) {
+      this.currentFile.name = title;
+      this.currentFile.content = content;
+      this.currentFile.modified = new Date().toISOString();
+    } else {
+      // Create new file if none selected
+      this.newFile();
+      this.currentFile.name = title;
+      this.currentFile.content = content;
+    }
 
-    this.addToRecent(title, content, timestamp);
+    this.saveFileSystem();
     this.showToast("Document sauvegardé !", "success");
   }
 
   loadDocument() {
+    // Load from current file or localStorage fallback
     const saved = localStorage.getItem("textcraft_current");
     if (saved) {
       try {
@@ -183,64 +570,6 @@ class TextCraft {
       } catch (e) {
         console.error("Erreur chargement:", e);
       }
-    }
-  }
-
-  addToRecent(title, content, timestamp) {
-    const recents = JSON.parse(
-      localStorage.getItem("textcraft_recents") || "[]"
-    );
-    const existing = recents.findIndex((doc) => doc.title === title);
-
-    if (existing !== -1) recents.splice(existing, 1);
-    recents.unshift({ title, content, timestamp });
-
-    if (recents.length > 20) recents.splice(20);
-
-    localStorage.setItem("textcraft_recents", JSON.stringify(recents));
-    this.loadRecentDocs();
-  }
-
-  loadRecentDocs() {
-    const recents = JSON.parse(
-      localStorage.getItem("textcraft_recents") || "[]"
-    );
-    const container = document.getElementById("recentList");
-
-    if (recents.length === 0) {
-      container.innerHTML =
-        "<p style='color: #999; font-style: italic;'>Aucun document récent</p>";
-      return;
-    }
-
-    container.innerHTML = recents
-      .slice(0, 5)
-      .map(
-        (doc) => `
-      <div class="recent-doc" onclick="app.loadRecentDoc('${doc.title.replace(
-        /'/g,
-        "\\'"
-      )}')">
-        <strong>${doc.title}</strong><br>
-        <small>${new Date(doc.timestamp).toLocaleDateString()}</small>
-      </div>
-    `
-      )
-      .join("");
-  }
-
-  loadRecentDoc(title) {
-    const recents = JSON.parse(
-      localStorage.getItem("textcraft_recents") || "[]"
-    );
-    const doc = recents.find((d) => d.title === title);
-
-    if (doc) {
-      document.getElementById("docTitle").value = doc.title;
-      this.editor.innerHTML = doc.content;
-      this.updateStats();
-      this.saveState();
-      this.showToast("Document chargé !", "success");
     }
   }
 
@@ -318,12 +647,8 @@ class TextCraft {
 
     navigator.clipboard
       .writeText(url)
-      .then(() => {
-        this.showToast("Lien copié !", "success");
-      })
-      .catch(() => {
-        this.showToast("Erreur copie", "error");
-      });
+      .then(() => this.showToast("Lien copié !", "success"))
+      .catch(() => this.showToast("Erreur copie", "error"));
   }
 
   shareViaEmail() {

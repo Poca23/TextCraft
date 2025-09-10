@@ -3,7 +3,6 @@
   padding: 0;
   box-sizing: border-box;
 }
-
 body {
   font-family: "Inter", sans-serif;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -11,7 +10,6 @@ body {
   display: flex;
   flex-direction: column;
 }
-
 .header {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
@@ -21,24 +19,33 @@ body {
   align-items: center;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }
-
 .header-left {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
-
+.menu-btn {
+  background: #3498db;
+  color: white;
+  border: none;
+  padding: 0.7rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+.menu-btn:hover {
+  background: #2980b9;
+  transform: translateY(-2px);
+}
 .header-left h1 {
   color: #2c3e50;
   font-size: 1.5rem;
   font-weight: 600;
 }
-
 .header-left h1 i {
   color: #3498db;
   margin-right: 0.5rem;
 }
-
 #docTitle {
   border: 2px solid transparent;
   padding: 0.5rem;
@@ -47,18 +54,15 @@ body {
   background: #f8f9fa;
   transition: all 0.3s ease;
 }
-
 #docTitle:focus {
   outline: none;
   border-color: #3498db;
   background: white;
 }
-
 .header-right {
   display: flex;
   gap: 0.5rem;
 }
-
 .header-right button {
   background: #3498db;
   color: white;
@@ -68,12 +72,240 @@ body {
   cursor: pointer;
   transition: all 0.3s ease;
 }
-
 .header-right button:hover {
   background: #2980b9;
   transform: translateY(-2px);
 }
-
+/* Navigation des fichiers */
+.file-nav {
+  position: fixed;
+  top: 0;
+  left: -350px;
+  width: 350px;
+  height: 100vh;
+  background: white;
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  transition: left 0.3s ease;
+  overflow-y: auto;
+}
+.file-nav.open {
+  left: 0;
+}
+.file-nav-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  border-bottom: 1px solid #eee;
+  background: #f8f9fa;
+}
+.close-nav {
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+  color: #666;
+}
+.search-box {
+  position: relative;
+  padding: 1rem;
+}
+.search-box input {
+  width: 100%;
+  padding: 0.7rem 2.5rem 0.7rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+.search-box i {
+  position: absolute;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #999;
+}
+.file-actions {
+  display: flex;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-bottom: 1px solid #eee;
+}
+.file-actions button {
+  flex: 1;
+  padding: 0.7rem;
+  background: #3498db;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+.file-actions button:hover {
+  background: #2980b9;
+}
+.file-section {
+  border-bottom: 1px solid #eee;
+}
+.file-section h4 {
+  padding: 1rem;
+  background: #f8f9fa;
+  color: #2c3e50;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.file-count,
+.folder-count {
+  background: #3498db;
+  color: white;
+  padding: 0.2rem 0.5rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+}
+.file-list,
+.folder-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.file-item,
+.folder-item {
+  display: flex;
+  align-items: center;
+  padding: 0.7rem 1rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-bottom: 1px solid #f0f0f0;
+}
+.file-item:hover,
+.folder-item:hover {
+  background: #f8f9fa;
+}
+.file-item.active,
+.folder-item.active {
+  background: #e3f2fd;
+  border-left: 3px solid #3498db;
+}
+.file-icon,
+.folder-icon {
+  margin-right: 0.7rem;
+  color: #3498db;
+  width: 16px;
+}
+.file-name,
+.folder-name {
+  flex: 1;
+  font-size: 0.9rem;
+}
+.file-date {
+  font-size: 0.8rem;
+  color: #999;
+}
+.folder-content {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease;
+  background: #fafafa;
+  border-left: 2px solid #e0e0e0;
+  margin-left: 1rem;
+}
+.folder-content.expanded {
+  max-height: 500px;
+}
+.folder-toggle {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #666;
+  padding: 0.2rem;
+  margin-right: 0.3rem;
+  transition: transform 0.2s ease;
+}
+.folder-toggle.expanded {
+  transform: rotate(90deg);
+}
+/* Modal */
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 2000;
+  justify-content: center;
+  align-items: center;
+}
+.modal.show {
+  display: flex;
+}
+.modal-content {
+  background: white;
+  padding: 2rem;
+  border-radius: 8px;
+  min-width: 300px;
+  max-width: 90vw;
+}
+.modal-content h3 {
+  margin-bottom: 1rem;
+  color: #2c3e50;
+}
+.modal-content input {
+  width: 100%;
+  padding: 0.7rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+}
+.modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+.modal-actions button {
+  padding: 0.5rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.modal-actions button:first-child {
+  background: #3498db;
+  color: white;
+  border-color: #3498db;
+}
+/* Menu contextuel */
+.context-menu {
+  position: fixed;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 3000;
+  min-width: 150px;
+  display: none;
+}
+.context-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.context-menu button:hover {
+  background: #f8f9fa;
+}
+.context-menu button i {
+  margin-right: 0.5rem;
+  width: 16px;
+}
+/* Toolbar et reste du CSS existant */
 .toolbar {
   background: rgba(255, 255, 255, 0.9);
   padding: 0.75rem 2rem;
@@ -82,13 +314,11 @@ body {
   flex-wrap: wrap;
   border-bottom: 1px solid rgba(0, 0, 0, 0.1);
 }
-
 .toolbar-group {
   display: flex;
   gap: 0.25rem;
   align-items: center;
 }
-
 .toolbar select,
 .toolbar button {
   padding: 0.4rem 0.8rem;
@@ -99,19 +329,16 @@ body {
   cursor: pointer;
   transition: all 0.2s ease;
 }
-
 .toolbar button:hover,
 .toolbar select:hover {
   background: #f1f3f4;
   border-color: #3498db;
 }
-
 .toolbar button.active {
   background: #3498db;
   color: white;
   border-color: #3498db;
 }
-
 .main-content {
   flex: 1;
   display: grid;
@@ -120,7 +347,6 @@ body {
   padding: 2rem;
   min-height: 0;
 }
-
 .editor-container {
   background: white;
   border-radius: 12px;
@@ -128,7 +354,6 @@ body {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
   overflow: hidden;
 }
-
 #editor {
   min-height: 400px;
   outline: none;
@@ -136,20 +361,16 @@ body {
   font-size: 16px;
   font-family: "Inter", sans-serif;
 }
-
 #editor:empty::before {
   content: attr(placeholder);
   color: #999;
 }
-
 .sidebar {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
-
 .stats-panel,
-.recent-docs,
 .pdf-panel,
 .share-panel {
   background: white;
@@ -157,9 +378,7 @@ body {
   border-radius: 12px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
 }
-
 .stats-panel h3,
-.recent-docs h3,
 .pdf-panel h3,
 .share-panel h3 {
   color: #2c3e50;
@@ -167,40 +386,22 @@ body {
   font-size: 1.1rem;
   font-weight: 600;
 }
-
 .stat-item {
   display: flex;
   justify-content: space-between;
   margin-bottom: 0.5rem;
   color: #555;
 }
-
 .stat-item span:last-child {
   font-weight: 600;
   color: #3498db;
 }
-
-.recent-doc {
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 4px;
-  margin-bottom: 0.5rem;
-  border: 1px solid #eee;
-  transition: all 0.2s ease;
-}
-
-.recent-doc:hover {
-  background: #f8f9fa;
-  border-color: #3498db;
-}
-
 .pdf-controls {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
-
 .pdf-controls button {
   padding: 0.3rem 0.6rem;
   border: 1px solid #ddd;
@@ -208,13 +409,11 @@ body {
   background: white;
   cursor: pointer;
 }
-
 .share-options {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
-
 .share-options button {
   padding: 0.6rem;
   border: 1px solid #ddd;
@@ -224,12 +423,10 @@ body {
   text-align: left;
   transition: all 0.2s ease;
 }
-
 .share-options button:hover {
   background: #f8f9fa;
   border-color: #3498db;
 }
-
 .toast {
   position: fixed;
   bottom: 2rem;
@@ -243,50 +440,84 @@ body {
   transition: all 0.3s ease;
   z-index: 1000;
 }
-
 .toast.show {
   opacity: 1;
   transform: translateY(0);
 }
-
 .toast.error {
   background: #e74c3c;
 }
-
 .toast.info {
   background: #3498db;
 }
-
-@media (max-width: 768px) {
+/* Responsive */
+@media (max-width: 1024px) {
   .main-content {
     grid-template-columns: 1fr;
   }
-
-  .toolbar {
-    padding: 0.5rem;
-    gap: 0.5rem;
+  .sidebar {
+    display: none;
   }
-
+}
+@media (max-width: 768px) {
   .header {
     padding: 1rem;
   }
-
   .header-left {
+    gap: 0.5rem;
+  }
+  .header-left h1 {
+    font-size: 1.2rem;
+  }
+  #docTitle {
+    min-width: 0;
+    width: 120px;
+  }
+  .toolbar {
+    padding: 0.5rem 1rem;
+    gap: 0.5rem;
+  }
+  .toolbar-group {
+    gap: 0.1rem;
+  }
+  .file-nav {
+    width: 100vw;
+    left: -100vw;
+  }
+  .main-content {
+    padding: 1rem;
+  }
+  .editor-container {
+    padding: 1rem;
+  }
+}
+@media (max-width: 480px) {
+  .header-right {
+    gap: 0.2rem;
+  }
+  .header-right button {
+    padding: 0.5rem;
+  }
+  .toolbar {
     flex-direction: column;
     align-items: flex-start;
   }
+  .toolbar-group {
+    flex-wrap: wrap;
+  }
+  .modal-content {
+    margin: 1rem;
+    padding: 1.5rem;
+  }
 }
-
 @media print {
   body * {
     visibility: hidden;
   }
-
   #editor,
   #editor * {
     visibility: visible;
   }
-
   #editor {
     position: absolute;
     left: 0;
